@@ -1,5 +1,14 @@
 # Crossy Road AI Agent
 
+The missing project material has been consolidated into this folder. See
+[the project structure and migration guide](docs/PROJECT_STRUCTURE.md) for the
+datasets, checkpoints, training scripts, reports, and preserved older code.
+Every transferred file is recorded in [the migration manifest](docs/migration-manifest.json).
+
+**Current status:** consolidation is complete. The existing application imports
+and original script paths still need repair before the training and play commands
+below can be used reliably. This transfer did not change the AI behavior.
+
 An AI system that learns to play **Crossy Road** automatically using reinforcement learning and computer vision.
 
 The project combines:

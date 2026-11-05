@@ -1,0 +1,10 @@
+path: dataset
+train: images/train
+val: images/val
+
+names:
+  0: car
+  1: log
+  2: player
+  3: train_light_on
+  4: lily_pad
