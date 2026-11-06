@@ -1,0 +1,99 @@
+{
+  "control": {
+    "adb_path": "adb",
+    "device_id": "emulator-5554",
+    "command_timeout": 10.0,
+    "input_mode": "swipe",
+    "tap_point": [
+      0.47,
+      0.76
+    ],
+    "restart_point": [
+      0.58,
+      0.865
+    ],
+    "swipe_distance": 0.12,
+    "swipe_duration_ms": 80,
+    "step_seconds": 0.22,
+    "reset_seconds": 1.5,
+    "reset_timeout": 12.0,
+    "reset_recovery_timeout": 120.0,
+    "reset_retry_seconds": 3.0,
+    "reset_max_attempts": 3,
+    "capture_timeout": 15.0,
+    "capture_attempts": 3,
+    "capture_retry_seconds": 0.5,
+    "capture_format": "gzip",
+    "wait_seconds": 0.06,
+    "urgent_step_seconds": 0.14,
+    "lateral_step_seconds": 0.42
+  },
+  "perception": {
+    "model_path": "models/crossy_yolo.pt",
+    "confidence": 0.2,
+    "player_confidence": 0.6,
+    "car_confidence": 0.3,
+    "log_confidence": 0.5,
+    "support_confidence": 0.6,
+    "image_size": 640,
+    "device": "cpu",
+    "nearest_objects": 4,
+    "forward_vector": [
+      0.02325,
+      -0.1085
+    ],
+    "right_vector": [
+      0.0725,
+      0.0315
+    ],
+    "player_foot_fraction": 0.9,
+    "min_motion_tracks": 12,
+    "max_tracking_gap": 1.5,
+    "warning_history_seconds": 5.0
+  },
+  "environment": {
+    "missing_player_frames": 4,
+    "missing_player_seconds": 1.2,
+    "blocked_attempts": 2,
+    "blocked_cooldown_steps": 3,
+    "movement_threshold": 0.35,
+    "stagnation_seconds": 3.0,
+    "max_stagnation_seconds": 12.0,
+    "max_episode_seconds": 180.0,
+    "max_episode_steps": 600,
+    "progress_reward": 1.0,
+    "death_penalty": 10.0,
+    "blocked_penalty": 0.15,
+    "stagnation_penalty_per_second": 0.05,
+    "survival_reward_per_second": 0.02
+  },
+  "runtime": {
+    "cpu_threads": 4,
+    "opencv_threads": 1
+  },
+  "assistance": {
+    "prediction_seconds": 0.4,
+    "hop_seconds": 0.18,
+    "input_latency_seconds": 0.08,
+    "player_radius": 0.22,
+    "unknown_car_margin": 0.65,
+    "river_search_seconds": 1.5
+  },
+  "agent": {
+    "hidden_size": 128,
+    "gamma": 0.99,
+    "learning_rate": 0.0003,
+    "replay_capacity": 50000,
+    "batch_size": 64,
+    "learning_starts": 1000,
+    "train_every": 4,
+    "target_tau": 0.005,
+    "gradient_clip": 10.0,
+    "epsilon_start": 1.0,
+    "epsilon_end": 0.05,
+    "epsilon_decay_steps": 20000,
+    "seed": 42,
+    "device": "cpu",
+    "model_path": "models/crossy_ddqn_v2.pt"
+  }
+}

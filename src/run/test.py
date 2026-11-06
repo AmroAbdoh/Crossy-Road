@@ -1,7 +1,5 @@
-from src.capture.screen_capture import capture_frame
-from src.perception.detector import Detector
+"""Backward-compatible module entry point for the inspection tool."""
+from src.run.inspect import main
 
-detector = Detector(r"models/crossy_yolo.pt")
-frame = capture_frame()
-detections = detector.detect(frame)
-print(detections)
+if __name__ == "__main__":
+    main()

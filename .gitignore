@@ -1,13 +1,66 @@
 # Local Python environments and generated caches
 .venv/
 venv/
+env/
+ENV/
 __pycache__/
 *.py[cod]
 *.cache
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.cache/
+Ultralytics/
+*.tmp
+*.bak
+*.log
+
+# Generated RL runs, screenshots, diagnostic reports, and YOLO output
+# Files already tracked in Git remain tracked; original datasets are kept.
+/experiments/rl/
+/experiments/diagnostics/
+/experiments/yolo/runs/
+/runs/
+
+# Locally trained checkpoints, replay buffers, backups, and model exports
+/models/**/*.pt
+/models/**/*.pth
+/models/**/*.onnx
+/models/**/*.engine
+/models/**/*.npz
+/models/checkpoints/
+
+# Preserve the detector and original models intentionally shipped in the repo
+!/models/crossy_yolo.pt
+!/models/crossy_dqn3.pt
+!/models/pretrained/yolov8n.pt
+!/models/archive/early/*.pt
+!/models/archive/early/*.pth
+!/models/archive/finalCodes/*.pt
+
+# Local configuration and environment secrets (keep example templates)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+/config/local*.json
+/config/*.local.json
+
+# Editor and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini
 
 # Local test and coverage output
-.coverage
+.coverage*
 htmlcov/
+coverage.xml
+
+# Python packaging output
+build/
+dist/
+*.egg-info/
+.eggs/

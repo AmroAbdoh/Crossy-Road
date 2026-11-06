@@ -1,23 +1,17 @@
-import numpy as np
-from environment import CrossyEnv
-from agent import DQNAgent
+"""Evaluate a trained v2 policy with exploration completely disabled."""
+from src.run.session import parser, run_session, UntrainedCheckpointError
 
-env = CrossyEnv()
 
-state_size = 3
-action_size = 5
+def main():
+    arguments = parser("Evaluate Crossy Road without random exploration or training")
+    args = arguments.parse_args()
+    try:
+        run_session(args, training=False)
+    except KeyboardInterrupt:
+        print("Evaluation interrupted.")
+    except UntrainedCheckpointError as exc:
+        arguments.exit(2, f"Cannot evaluate: {exc}\n")
 
-agent = DQNAgent(state_size, action_size)
 
-state = env.reset().flatten()
-
-while True:
-
-    action = agent.act(state)
-
-    next_state, reward, done = env.step(action)
-
-    state = next_state.flatten()
-
-    if done:
-        state = env.reset().flatten()
+if __name__ == "__main__":
+    main()

@@ -95,6 +95,11 @@ and `test.py`. The per-file manifest is the authoritative mapping.
 
 ## Current limitations and next work
 
+Update: the current application under `src/` has since been improved. See
+[the v2 training guide](TRAINING.md) for fixed imports, temporal observations,
+movement verification, rewards, and Double DQN. The notes below record the
+state at consolidation; imported historical scripts still retain their old paths.
+
 This was a content-preserving consolidation. Original scripts and historical
 experiment configurations retain their original contents, including old local
 paths. The scripts in `scripts/yolo/` need path updates for the locations above
