@@ -158,7 +158,8 @@ It is also autosaved every 10 completed segments by default. Avoid force-closing
 Use `--save-every 1` to save after every segment if desired; compressed replay
 is included, so that causes more disk writes. Normal Ctrl+C and errors also
 save the latest collected experience.
-The original `models/crossy_dqn3.pt` remains separate.
+The older `crossy_dqn3.pt` checkpoint is incompatible with the current agent and
+is kept locally only; it is not included in the cleaned repository.
 
 After stopping, keep a snapshot at each milestone. For example, around 5,000
 steps:

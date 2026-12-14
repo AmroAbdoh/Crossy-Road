@@ -1,4 +1,4 @@
-# Local Python environments and generated caches
+# Python environments and caches
 .venv/
 venv/
 env/
@@ -11,34 +11,39 @@ __pycache__/
 .ruff_cache/
 .cache/
 Ultralytics/
+
+# Local experiments and generated outputs
+/experiments/
+/runs/
+/output/
 *.tmp
 *.bak
 *.log
 
-# Generated RL runs, screenshots, diagnostic reports, and YOLO output
-# Files already tracked in Git remain tracked; original datasets are kept.
-/experiments/rl/
-/experiments/diagnostics/
-/experiments/yolo/runs/
-/runs/
+# Dataset intermediates; keep the labeled train/val/test set in Git
+/dataset/images/unlabeled/
+/dataset/auto_labels/
+/dataset/auto_labels_v2/
+/dataset/archives/
 
-# Locally trained checkpoints, replay buffers, backups, and model exports
+# Locally generated checkpoints and archived model versions
+/models/archive/
+/models/checkpoints/
 /models/**/*.pt
 /models/**/*.pth
 /models/**/*.onnx
 /models/**/*.engine
 /models/**/*.npz
-/models/checkpoints/
-
-# Preserve the detector and original models intentionally shipped in the repo
 !/models/crossy_yolo.pt
-!/models/crossy_dqn3.pt
 !/models/pretrained/yolov8n.pt
-!/models/archive/early/*.pt
-!/models/archive/early/*.pth
-!/models/archive/finalCodes/*.pt
 
-# Local configuration and environment secrets (keep example templates)
+# Legacy or unused code and migration records
+/archive/
+/scripts/yolo/
+/src/capture/windowDetection.py
+/docs/migration-manifest.json
+
+# Local configuration and secrets
 .env
 .env.*
 !.env.example
@@ -47,14 +52,14 @@ Ultralytics/
 /config/local*.json
 /config/*.local.json
 
-# Editor and operating-system files
+# Editors and operating systems
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
 [Dd]esktop.ini
 
-# Local test and coverage output
+# Test and coverage output
 .coverage*
 htmlcov/
 coverage.xml
@@ -64,6 +69,3 @@ build/
 dist/
 *.egg-info/
 .eggs/
-
-# Kept locally; too large for GitHub's regular file limit
-dataset/archives/oldDataset.zip

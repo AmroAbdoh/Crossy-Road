@@ -1,7 +1,8 @@
 # Crossy Road AI Agent
 
-A survival-focused Crossy Road agent using the existing YOLO detector and a new
-Double DQN policy. The original dataset and model weights are preserved.
+A survival-focused Crossy Road agent using the included YOLO detector and a
+Double DQN policy. Generated training runs and legacy files stay local and are
+excluded from Git.
 
 The v2 code fixes player/death class IDs, makes observations independent of
 YOLO result order, checks movement before rewarding progress, detects repeated
@@ -29,6 +30,15 @@ Inspect an existing screenshot without controlling the game:
 python -m src.run.inspect --image dataset/images/train/100.jpg --display
 ```
 
+Train the detector from the labeled 80/10/10 dataset split:
+
+```powershell
+python scripts/train_detector.py --epochs 50 --batch 16
+```
+
+The dataset has 112 training, 14 validation, and 14 test screenshots. The test
+split should be used for final evaluation after model selection.
+
 With LDPlayer running, check the device and inspect native Android frames:
 
 ```powershell
@@ -49,9 +59,9 @@ python -m src.agent.train_rl --episodes 1000
 python -m src.run.play_ai --episodes 20
 ```
 
-The new agent saves to `models/crossy_ddqn_v2.pt`. The original three-feature
-agent stays at `models/crossy_dqn3.pt`; its weights are incompatible with the
-new observations and are never overwritten by the v2 agent.
+The new agent saves to `models/crossy_ddqn_v2.pt`. That trained checkpoint is
+generated locally and is not included in Git; train the agent before running
+policy evaluation on a fresh checkout.
 
 ## What changed
 
@@ -88,10 +98,11 @@ The offline behavioral tests cover rewards, state extraction, motion estimation,
 blocked actions, terminal transitions, Double DQN targets, checkpoint handling,
 and the complete training/evaluation runner using a simulated environment.
 
-The unchanged detector was also checked on the 10 existing validation images.
-These images are a small calibration set, not proof of general detection quality
-or improved gameplay. Train-light and lily-pad detection remain weak. Trees,
-boulders, terrain, and trains are not explicit classes in the existing model.
+The detector was checked on 10 images from the earlier validation split before
+the dataset was reshuffled. The current validation and test splits each contain
+14 images, so their metrics remain preliminary. Train-light and lily-pad
+detection remain weak. Trees, boulders, terrain, and trains are not explicit
+classes in the detector.
 
 The end-screen UI confirms game over; prolonged player disappearance is also
 debounced as a fallback death inference. Progress is
@@ -103,9 +114,6 @@ measurement. No trained v2 policy is bundled.
 
 - [Calibration, training, metrics, and known limitations](docs/TRAINING.md)
 - [Gameplay research](docs/GAMEPLAY_RESEARCH.md)
-- [Project folders and archived experiments](docs/PROJECT_STRUCTURE.md)
-- [Original file migration manifest](docs/migration-manifest.json)
-
-The migration manifest records the earlier consolidation. Current `src/` code
-has since been improved; the dataset, original checkpoints, archived scripts,
-and original project folder remain preserved.
+- [Project structure](docs/PROJECT_STRUCTURE.md)
+- [Dataset split details](docs/DATASET_SPLIT.md)
+- [Phase 1 dataset report](docs/reports/Phase_1_Dataset_Analysis_Amro_Abdo.pdf)

@@ -19,7 +19,9 @@ generator state, training settings, observation schema, and compressed replay
 transitions. Saving uses an
 atomic replacement. A missing model causes evaluation to fail rather than
 silently evaluate random weights. Legacy checkpoints and incompatible schemas
-are rejected. The original `crossy_dqn3.pt` is explicitly protected from saving.
+are rejected. The legacy `crossy_dqn3.pt` checkpoint is not included in the
+cleaned repository, and the current agent will not overwrite it if present
+locally.
 
 ## 1. Check the existing detector
 
@@ -228,8 +230,10 @@ decision. It preserves weights, optimizer state, and action counters, and
 records `credit_fix_updates` separately. These updates are needed to change
 the policy; correcting replay alone does not change predictions.
 
-The original 495-update checkpoint is backed up at
-`models/archive/crossy_ddqn_v2_before_terminal_credit_fix.pt`.
+The original 495-update checkpoint was backed up locally at
+`models/archive/crossy_ddqn_v2_before_terminal_credit_fix.pt`. The archive is
+excluded from the cleaned repository; this note records the earlier local
+recovery process.
 The repair recovered 1,984 decision transitions from 2,950 old frame
 transitions, folding 966 forced waits, including all 258 deaths and 216
 recovered visibility gaps. No labeled data or YOLO weights were changed.
