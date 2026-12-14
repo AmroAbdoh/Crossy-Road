@@ -12,13 +12,16 @@ Crossy Road github/
     environment/               Game environment and rewards
     perception/                YOLO detector and state extraction
     run/                       Play and detection entry points
-  data.yaml                    Original YOLO dataset configuration
+  data.yaml                    YOLO dataset configuration, including test split
   dataset/
-    images/train/              130 training images
-    images/val/                10 validation images
+    images/train/              112 training images
+    images/val/                14 validation images
+    images/test/               14 held-out test images
     images/unlabeled/          90 original unlabeled images
-    labels/train/              130 matching training label files
-    labels/val/                10 matching validation label files
+    labels/train/              112 matching training label files
+    labels/val/                14 matching validation label files
+    labels/test/               14 matching test label files
+    split_manifest.json       Seed 42 assignment of all 140 labeled images
     auto_labels/               Existing first auto-labeling output
     auto_labels_v2/            Second auto-labeling output
     archives/oldDataset.zip    Original dataset archive
