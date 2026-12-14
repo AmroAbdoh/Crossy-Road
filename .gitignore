@@ -64,3 +64,6 @@ build/
 dist/
 *.egg-info/
 .eggs/
+
+# Kept locally; too large for GitHub's regular file limit
+dataset/archives/oldDataset.zip
