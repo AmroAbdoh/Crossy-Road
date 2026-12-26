@@ -1,177 +1,139 @@
-"""Order-independent relative objects, temporal velocity, and player tracking."""
+"""Turn the detected objects into the 159 numbers that the agent reads.
+
+11 numbers about the player
++ 4 object types x 4 nearest objects x 9 numbers = 144
++ 4 blocked directions (filled in by the environment)
+The agent was trained with this exact order, so changing it means training again.
+"""
 from dataclasses import dataclass
 import numpy as np
-from src.config import PerceptionConfig
+from src.settings import (CAR, LILY, LOG, MAX_GAP, PLATFORM_CONFIDENCE, PLAYER, PLAYER_CONFIDENCE,
+                          SCREEN_TO_HOPS, TRAIN_LIGHT)
 
-CAR, LOG, PLAYER, TRAIN_LIGHT, LILY = range(5)
-OBJECT_CLASSES = (CAR, LOG, LILY, TRAIN_LIGHT)
-OBJECT_FEATURES = ("present", "dx", "dy", "width", "height", "vx", "vy", "velocity_known", "confidence")
-BASE_FEATURES = ("player_visible", "player_confidence", "player_x", "player_y", "player_width", "player_height", "on_log", "on_lily", "camera_motion_known", "time_without_progress", "recent_rail_warning")
-
-
-def feature_names(config=None):
-    config = config or PerceptionConfig()
-    objects = [f"class_{cls}_{slot}_{name}" for cls in OBJECT_CLASSES
-               for slot in range(config.nearest_objects) for name in OBJECT_FEATURES]
-    return BASE_FEATURES + tuple(objects) + tuple(f"blocked_{a}" for a in range(4))
-
-
-def clean_detections(detections, frame_shape):
-    """Reject malformed/nonfinite boxes before they can poison replay."""
-    h, w = frame_shape[:2]
-    if h <= 0 or w <= 0:
-        raise ValueError("Frame dimensions must be positive")
-    cleaned = []
-    for item in detections:
-        try:
-            cls = int(item["class"])
-            confidence = float(item.get("conf", 1.0))
-            box = np.asarray(item["bbox"], dtype=float)
-            if box.shape != (4,) or not np.isfinite(box).all() or not np.isfinite(confidence):
-                continue
-            if not 0 <= confidence <= 1 or cls not in range(5):
-                continue
-            box[[0, 2]] = np.clip(box[[0, 2]], 0, w)
-            box[[1, 3]] = np.clip(box[[1, 3]], 0, h)
-            if box[2] <= box[0] or box[3] <= box[1]:
-                continue
-            cleaned.append({"class": cls, "conf": confidence, "bbox": tuple(box.tolist())})
-        except (KeyError, TypeError, ValueError, OverflowError):
-            continue
-    return sorted(cleaned, key=lambda d: (d["class"], -d["conf"], *d["bbox"]))
+OBJECT_TYPES = (CAR, LOG, LILY, TRAIN_LIGHT)
+OBJECTS_PER_TYPE = 4
+STATE_SIZE = 11 + len(OBJECT_TYPES) * OBJECTS_PER_TYPE * 9 + 4
+IDLE = 9                         # position of "time without progress" in the state
+BLOCKED = slice(-4, None)        # position of the blocked directions in the state
+WARNING_SECONDS = 5.0            # how long we remember a train light
 
 
 def center(box):
-    return np.array(((box[0] + box[2]) / 2, (box[1] + box[3]) / 2), dtype=float)
+    return np.array([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2])
 
 
-def foot(box, fraction=0.9):
-    return np.array(((box[0] + box[2]) / 2, box[1] + fraction * (box[3] - box[1])), dtype=float)
+def feet(box):
+    """The point where the player stands."""
+    return np.array([(box[0] + box[2]) / 2, box[1] + 0.9 * (box[3] - box[1])])
 
 
 @dataclass
 class Observation:
-    state: np.ndarray
+    state: np.ndarray            # the 159 numbers
     player: dict | None
-    detections: list
-    objects: list
-    timestamp: float
+    detections: list             # everything YOLO found
+    objects: list                # cars, logs, lily pads and train lights, with their speed
+    time: float
     camera_shift: np.ndarray
     camera_known: bool
     on_log: bool
-    on_lily: bool
 
 
 class StateExtractor:
-    def __init__(self, config=None):
-        self.config = config or PerceptionConfig()
-        self.names = feature_names(self.config)
+    def __init__(self):
         self.reset()
-
-    @property
-    def state_size(self):
-        return len(self.names)
 
     def reset(self):
         self.previous = None
-        self.previous_shape = None
-        self.last_warning_time = None
+        self.last_warning = None
 
-    def _player(self, detections, scale, timestamp):
-        candidates = [d for d in detections if d["class"] == PLAYER and d["conf"] >= self.config.player_confidence]
-        previous = self.previous
-        if previous and previous.player and timestamp - previous.timestamp <= self.config.max_tracking_gap:
-            anchor = center(previous.player["bbox"]) / scale
-            candidates += [d for d in detections if d["class"] == PLAYER
-                           and self.config.confidence <= d["conf"] < self.config.player_confidence
-                           and np.linalg.norm(center(d["bbox"]) / scale - anchor) < 0.08]
-            return max(candidates, key=lambda d: d["conf"] - min(0.5, np.linalg.norm(center(d["bbox"]) / scale - anchor)), default=None)
-        return max(candidates, key=lambda d: d["conf"], default=None)
+    def observe(self, detections, frame_shape, now, camera_shift, camera_known):
+        size = np.array([frame_shape[1], frame_shape[0]], dtype=float)
+        player = self.find_player(detections, size, now)
+        objects = self.add_speed(detections, size, now, camera_shift, camera_known)
+        spot = feet(player["bbox"]) if player else size / 2
+        on_log = self.stands_on(LOG, player, spot, objects)
+        on_lily = self.stands_on(LILY, player, spot, objects)
 
-    def observe(self, detections, frame_shape, timestamp, camera_shift=None,
-                camera_known=False, blocked=None, idle_fraction=0.0):
-        h, w = frame_shape[:2]
-        if not np.isfinite(timestamp):
-            raise ValueError("Observation timestamp must be finite")
-        scale = np.array((w, h), dtype=float)
-        if self.previous_shape is not None and self.previous_shape != (h, w):
-            self.reset()
-        detections = clean_detections(detections, frame_shape)
         if any(d["class"] == TRAIN_LIGHT for d in detections):
-            self.last_warning_time = timestamp
-        recent_warning = (max(0.0, 1-(timestamp-self.last_warning_time)/self.config.warning_history_seconds)
-                          if self.last_warning_time is not None else 0.0)
-        player = self._player(detections, scale, timestamp)
-        camera_shift = np.asarray(camera_shift if camera_shift is not None else (0, 0), dtype=float)
-        if camera_shift.shape != (2,) or not np.isfinite(camera_shift).all():
-            raise ValueError("Camera shift must contain two finite pixel offsets")
-        anchor = foot(player["bbox"], self.config.player_foot_fraction) if player else scale / 2
-        dt = timestamp - self.previous.timestamp if self.previous else 0
-        previous_objects = list(self.previous.objects) if self.previous else []
-        inverse_axes=np.linalg.inv(np.column_stack((self.config.right_vector,self.config.forward_vector)))
-        used, objects = set(), []
-        for detection in (d for d in detections if d["class"] in OBJECT_CLASSES):
-            c = center(detection["bbox"])
-            velocity, known = np.zeros(2), False
-            if camera_known and 0 < dt <= self.config.max_tracking_gap:
-                matches = [(np.linalg.norm((c - center(old["bbox"]) - camera_shift) / scale), i, old)
-                           for i, old in enumerate(previous_objects)
-                           if i not in used and old["class"] == detection["class"]]
-                if matches:
-                    if detection["class"] in (CAR,LOG):
-                        # Cars/logs travel along their row. Matching an object
-                        # in the next row invents a dangerous diagonal velocity.
-                        matches=[match for match in matches
-                                 if abs((inverse_axes@((c-center(match[2]["bbox"])-camera_shift)/scale))[1])<0.45]
-                if matches:
-                    distance, index, old = min(matches, key=lambda m: (m[0], m[1]))
-                    if distance < 0.25:
-                        used.add(index)
-                        velocity = (c - center(old["bbox"]) - camera_shift) / scale / dt
-                        known = True
-            objects.append({**detection, "velocity": velocity, "velocity_known": known})
+            self.last_warning = now
+        warning = 0.0
+        if self.last_warning is not None:
+            warning = max(0.0, 1 - (now - self.last_warning) / WARNING_SECONDS)
 
-        def supported(cls):
-            if player is None:
-                return False
-            pbox = player["bbox"]
-            tolerance = (pbox[3] - pbox[1]) * 0.15
-            return any(d["class"] == cls and d["conf"] >= self.config.support_confidence
-                       and d["bbox"][0] <= anchor[0] <= d["bbox"][2]
-                       and d["bbox"][1] - tolerance <= anchor[1] <= d["bbox"][3] + tolerance
-                       for d in objects)
-
-        on_log, on_lily = supported(LOG), supported(LILY)
+        numbers = [0.0] * 8
         if player:
             x1, y1, x2, y2 = player["bbox"]
-            base = [1, player["conf"], *(anchor / scale), (x2-x1)/w, (y2-y1)/h,
-                    float(on_log), float(on_lily), float(camera_known), float(np.clip(idle_fraction, 0, 1)), recent_warning]
-        else:
-            base = [0, 0, 0, 0, 0, 0, 0, 0, float(camera_known), float(np.clip(idle_fraction, 0, 1)), recent_warning]
-        vector = list(base)
-        for cls in OBJECT_CLASSES:
-            nearest = sorted((d for d in objects if d["class"] == cls),
-                             key=lambda d: (np.linalg.norm((center(d["bbox"])-anchor)/scale), -d["conf"], *d["bbox"]))
-            for slot in range(self.config.nearest_objects):
-                if slot >= len(nearest):
-                    vector.extend([0.0] * len(OBJECT_FEATURES))
+            numbers = [1, player["conf"], *(spot / size), (x2 - x1) / size[0],
+                       (y2 - y1) / size[1], on_log, on_lily]
+        numbers += [camera_known, 0.0, warning]          # 0.0 is the IDLE position
+        for kind in OBJECT_TYPES:
+            numbers += self.nearest_objects(kind, objects, spot, size)
+        numbers += [0.0] * 4                             # the BLOCKED positions
+
+        self.previous = Observation(np.array(numbers, dtype=np.float32), player, detections,
+                                    objects, now, camera_shift, camera_known, on_log)
+        return self.previous
+
+    def find_player(self, detections, size, now):
+        players = [d for d in detections if d["class"] == PLAYER]
+        sure = [d for d in players if d["conf"] >= PLAYER_CONFIDENCE]
+        old = self.previous
+        if not (old and old.player and now - old.time <= MAX_GAP):
+            return max(sure, key=lambda d: d["conf"], default=None)
+
+        # We know where the player was, so accept a weaker detection close to that place.
+        def distance(d):
+            return np.linalg.norm((center(d["bbox"]) - center(old.player["bbox"])) / size)
+        near = [d for d in players if d["conf"] < PLAYER_CONFIDENCE and distance(d) < 0.08]
+        return max(sure + near, key=lambda d: d["conf"] - min(0.5, distance(d)), default=None)
+
+    def add_speed(self, detections, size, now, camera_shift, camera_known):
+        """Match every object with the previous frame to measure its speed."""
+        seconds = now - self.previous.time if self.previous else 0
+        can_measure = camera_known and 0 < seconds <= MAX_GAP
+        old_objects = list(self.previous.objects) if can_measure else []
+        objects = []
+        for d in detections:
+            if d["class"] == PLAYER:
+                continue
+            best, best_move = None, None
+            for i, old in enumerate(old_objects):
+                if old is None or old["class"] != d["class"]:
                     continue
-                obj = nearest[slot]
-                x1, y1, x2, y2 = obj["bbox"]
-                delta = np.clip((center(obj["bbox"]) - anchor) / scale, -1, 1)
-                velocity = np.clip(obj["velocity"], -2, 2) / 2
-                vector.extend([1, *delta, (x2-x1)/w, (y2-y1)/h,
-                               *velocity, float(obj["velocity_known"]), obj["conf"]])
-        vector.extend(np.clip(blocked if blocked is not None else np.zeros(4), 0, 1))
-        state = np.asarray(vector, dtype=np.float32)
-        if state.shape != (self.state_size,) or not np.isfinite(state).all():
-            raise ValueError("Observation has invalid dimensions or nonfinite values")
-        observation = Observation(state, player, detections, objects, float(timestamp),
-                                  camera_shift, bool(camera_known), on_log, on_lily)
-        self.previous, self.previous_shape = observation, (h, w)
-        return observation
+                move = (center(d["bbox"]) - center(old["bbox"]) - camera_shift) / size
+                # Cars and logs stay in their row, so ignore matches from another row.
+                if d["class"] in (CAR, LOG) and abs((SCREEN_TO_HOPS @ move)[1]) >= 0.45:
+                    continue
+                if best is None or np.linalg.norm(move) < np.linalg.norm(best_move):
+                    best, best_move = i, move
+            known = best is not None and bool(np.linalg.norm(best_move) < 0.25)
+            if known:
+                old_objects[best] = None                 # each old object is used once
+            speed = best_move / seconds if known else np.zeros(2)
+            objects.append({**d, "speed": speed, "speed_known": known})
+        return objects
 
+    def stands_on(self, kind, player, spot, objects):
+        if player is None:
+            return False
+        extra = (player["bbox"][3] - player["bbox"][1]) * 0.15
+        for d in objects:
+            x1, y1, x2, y2 = d["bbox"]
+            if (d["class"] == kind and d["conf"] >= PLATFORM_CONFIDENCE
+                    and x1 <= spot[0] <= x2 and y1 - extra <= spot[1] <= y2 + extra):
+                return True
+        return False
 
-def extract_state(detections, frame_shape):
-    """Stateless convenience; the live environment uses StateExtractor."""
-    return StateExtractor().observe(detections, frame_shape, 0.0).state
+    def nearest_objects(self, kind, objects, spot, size):
+        """9 numbers for each of the 4 nearest objects. Empty places are zeros."""
+        found = sorted((d for d in objects if d["class"] == kind), key=lambda d: (
+            np.linalg.norm((center(d["bbox"]) - spot) / size), -d["conf"], d["bbox"]))
+        numbers = []
+        for d in found[:OBJECTS_PER_TYPE]:
+            x1, y1, x2, y2 = d["bbox"]
+            offset = np.clip((center(d["bbox"]) - spot) / size, -1, 1)
+            speed = np.clip(d["speed"], -2, 2) / 2
+            numbers += [1, *offset, (x2 - x1) / size[0], (y2 - y1) / size[1],
+                        *speed, d["speed_known"], d["conf"]]
+        return numbers + [0.0] * (OBJECTS_PER_TYPE * 9 - len(numbers))

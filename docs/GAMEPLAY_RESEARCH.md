@@ -3,8 +3,7 @@
 Research date: 5 November 2026.
 
 Implementation update: the code findings below describe the pre-v2 review.
-See [the training guide](TRAINING.md) for the subsequent fixes, new observations,
-and remaining live-validation requirements.
+See [the ReadMe](../ReadMe.md) for how the project works now.
 
 This report connects researched game mechanics to the current code review. It
 does not claim an improvement in measured gameplay: the emulator has not been
